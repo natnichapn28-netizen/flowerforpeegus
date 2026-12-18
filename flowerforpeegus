@@ -1,340 +1,330 @@
-import javax.swing.*;
-import java.awt.*;
-import java.util.ArrayList;
-import java.util.Comparator;
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flowers For You</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="flowerCanvas"></canvas>
 
-public class flowers extends JPanel {
+  <script>
+    const canvas = document.getElementById('flowerCanvas');
+    const ctx = canvas.getContext('2d');
 
-    double angle = 0;
-    ArrayList<Voxel> blocks = new ArrayList<>();
+    let angle = 0;
+    const blocks = [];
 
-    static class Voxel {
-        double x, y, z;
-        Color color;
-
-        Voxel(double x, double y, double z, Color color) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.color = color;
-        }
+    function add(x, y, z, c) {
+      blocks.push({
+        x: Math.round(x),
+        y: Math.round(y),
+        z: Math.round(z),
+        c: c
+      });
     }
 
-    // เพิ่มบล็อก 1 ก้อน (ปัดเป็นเลขจำนวนเต็มให้เป็นช่อง ๆ เหมือนเดิม)
-    void add(double x, double y, double z, Color c) {
-        blocks.add(new Voxel(Math.round(x), Math.round(y), Math.round(z), c));
+    function mix(a, b, t) {
+      t = Math.max(0, Math.min(1, t));
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
     }
 
-    // ผสมสี 2 สี  t = 0 ได้สี a, t = 1 ได้สี b
-    Color mix(Color a, Color b, double t) {
-        t = Math.max(0, Math.min(1, t));
-        int r = (int) (a.getRed() + (b.getRed() - a.getRed()) * t);
-        int g = (int) (a.getGreen() + (b.getGreen() - a.getGreen()) * t);
-        int bl = (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t);
-        return new Color(r, g, bl);
+    function darker(c, factor = 0.7) {
+      return [
+        Math.max(0, Math.round(c[0] * factor)),
+        Math.max(0, Math.round(c[1] * factor)),
+        Math.max(0, Math.round(c[2] * factor))
+      ];
     }
 
-    // ---------- สีที่ใช้ (โทนพาสเทล ชมพู พีช เหลือง ฟ้าอ่อน ขาวครีม แบบในรูป) ----------
-    Color stemGreen = new Color(72, 138, 70);
-    Color leafGreen = new Color(112, 168, 92);
-    Color white = new Color(255, 250, 244);
-    Color cream = new Color(255, 244, 198);
-    Color lightPink = new Color(255, 196, 214);
-    Color pink = new Color(246, 128, 168);
-    Color darkPink = new Color(218, 78, 124);
-    Color peach = new Color(252, 184, 122);
-    Color yellow = new Color(255, 224, 42);
-    Color skyBlue = new Color(168, 222, 244);
-    Color lavender = new Color(218, 198, 236);
-
-    // กระดาษห่อโทนครีมเหลืองนวล + ขอบลูกไม้ขาว + ริบบิ้นฟ้า-ชมพู
-    Color paperOuter = new Color(244, 232, 184);
-    Color paperShade = new Color(218, 202, 152);
-    Color paperInner = new Color(255, 250, 232);
-    Color ribbon = new Color(152, 208, 242);
-    Color ribbonDark = new Color(110, 172, 218);
-
-    public flowers() {
-        setBackground(Color.BLACK);
-
-        makeStem();
-        makeWrap();
-        makeRibbon();
-
-        // กุหลาบดอกกลาง (ชมพู-ครีม)
-        makeRose(0, 13, 0, 0);
-
-        // กุหลาบวงใน 6 ดอก (สลับ ชมพู ครีมเหลือง ฟ้าพาสเทล พีช เหลือง ชมพู)
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI * 2 / 6;
-            makeRose(Math.cos(a) * 5.5, 10.5, Math.sin(a) * 5.5, i % 5);
-        }
-
-        // กุหลาบวงนอก 9 ดอก (ผสมสีทั่วช่อแบบในรูป)
-        for (int i = 0; i < 9; i++) {
-            double a = i * Math.PI * 2 / 9 + 0.3;
-            makeRose(Math.cos(a) * 10, 8, Math.sin(a) * 10, (i + 2) % 5);
-        }
-
-        // ทิวลิปเล็ก ๆ รอบนอก (ชมพู-พีช และ เหลือง-ครีม)
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI * 2 / 6 + 0.8;
-            makeTulip(Math.cos(a) * 13, 5, Math.sin(a) * 13, i % 3);
-        }
-
-        Timer timer = new Timer(16, e -> {
-            angle += 0.007;
-            repaint();
-        });
-        timer.start();
+    function rgb(c) {
+      return `rgb(${c[0]},${c[1]},${c[2]})`;
     }
+
+    // ---------- สีที่ใช้ ----------
+    const stemGreen  = [72, 138, 70];
+    const leafGreen  = [112, 168, 92];
+    const white      = [255, 250, 244];
+    const cream      = [255, 244, 198];
+    const lightPink  = [255, 196, 214];
+    const pink       = [246, 128, 168];
+    const darkPink   = [218, 78, 124];
+    const peach      = [252, 184, 122];
+    const yellow     = [255, 224, 42];
+    const skyBlue    = [168, 222, 244];
+    const lavender   = [218, 198, 236];
+
+    const paperOuter = [244, 232, 184];
+    const paperShade = [218, 202, 152];
+    const paperInner = [255, 250, 232];
+    const ribbon     = [152, 208, 242];
+    const ribbonDark = [110, 172, 218];
 
     // ---------- ก้านรวมด้านล่าง ----------
-    void makeStem() {
-        for (int y = -28; y <= -17; y++) {
-            for (int x = -2; x <= 2; x++) {
-                for (int z = -2; z <= 2; z++) {
-                    if (x * x + z * z <= 5) {
-                        add(x, y, z, stemGreen);
-                    }
-                }
+    function makeStem() {
+      for (let y = -28; y <= -17; y++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let z = -2; z <= 2; z++) {
+            if (x * x + z * z <= 5) {
+              add(x, y, z, stemGreen);
             }
+          }
         }
+      }
     }
 
     // ---------- กระดาษห่อ ----------
-    // ทรงกรวย ด้านหลัง (z บวก) สูง ด้านหน้า (z ลบ) ต่ำ  จะได้เห็นดอกไม้ข้างใน
-    void makeWrap() {
-        for (int y = -18; y <= 8; y++) {
-            double radius = 2 + (y + 18) * 0.5; // ยิ่งสูงยิ่งกว้าง
+    function makeWrap() {
+      for (let y = -18; y <= 8; y++) {
+        const radius = 2 + (y + 18) * 0.5;
+        for (let x = -16; x <= 16; x++) {
+          for (let z = -16; z <= 16; z++) {
+            const d = Math.sqrt(x * x + z * z);
+            if (d > radius || d < radius - 1.1) continue;
 
-            for (int x = -16; x <= 16; x++) {
-                for (int z = -16; z <= 16; z++) {
-                    double d = Math.sqrt(x * x + z * z);
-                    if (d > radius || d < radius - 1.1) continue; // เอาแค่เปลือกบาง ๆ
+            const theta = Math.atan2(z, x);
+            const rim = 6 + 3 * Math.sin(theta);
+            if (y > rim) continue;
 
-                    double theta = Math.atan2(z, x);
-
-                    double rim = 6 + 3 * Math.sin(theta); // ความสูงขอบกระดาษ
-                    if (y > rim) continue;
-
-                    Color c;
-                    if (y > rim - 1) {
-                        c = white; // ขอบกระดาษสีขาวนวล
-                    } else if (d < radius - 0.6) {
-                        c = paperInner; // ด้านในสีครีมสว่าง
-                    } else {
-                        // รอยจีบ สว่างสลับเข้ม
-                        double fold = 0.5 + 0.5 * Math.sin(theta * 6);
-                        c = mix(paperShade, paperOuter, fold);
-                    }
-                    add(x, y, z, c);
-                }
+            let c;
+            if (y > rim - 1) {
+              c = white;
+            } else if (d < radius - 0.6) {
+              c = paperInner;
+            } else {
+              const fold = 0.5 + 0.5 * Math.sin(theta * 6);
+              c = mix(paperShade, paperOuter, fold);
             }
+            add(x, y, z, c);
+          }
         }
+      }
     }
 
     // ---------- ริบบิ้นและโบว์ ----------
-    void makeRibbon() {
-        // แถบรัดรอบกรวย
-        for (int y = -11; y <= -9; y++) {
-            double radius = 2 + (y + 18) * 0.5;
-            for (int x = -9; x <= 9; x++) {
-                for (int z = -9; z <= 9; z++) {
-                    double d = Math.sqrt(x * x + z * z);
-                    if (d >= radius + 0.3 && d <= radius + 1.4) {
-                        add(x, y, z, ribbon);
-                    }
-                }
+    function makeRibbon() {
+      for (let y = -11; y <= -9; y++) {
+        const radius = 2 + (y + 18) * 0.5;
+        for (let x = -9; x <= 9; x++) {
+          for (let z = -9; z <= 9; z++) {
+            const d = Math.sqrt(x * x + z * z);
+            if (d >= radius + 0.3 && d <= radius + 1.4) {
+              add(x, y, z, ribbon);
             }
+          }
         }
+      }
 
-        // โบว์ด้านหน้า (หูซ้าย หูขวา)
-        for (int side = -1; side <= 1; side += 2) {
-            for (int dx = 1; dx <= 4; dx++) {
-                for (int dy = -2; dy <= 2; dy++) {
-                    if (dx * dx / 10.0 + dy * dy / 5.0 <= 1.2) {
-                        Color c = (dy >= 1) ? white : (dy <= -1 ? ribbonDark : ribbon);
-                        add(side * (dx + 0.5), -10 + dy, -9, c);
-                    }
-                }
+      for (let side = -1; side <= 1; side += 2) {
+        for (let dx = 1; dx <= 4; dx++) {
+          for (let dy = -2; dy <= 2; dy++) {
+            if ((dx * dx) / 10.0 + (dy * dy) / 5.0 <= 1.2) {
+              const c = (dy >= 1) ? white : (dy <= -1 ? ribbonDark : ribbon);
+              add(side * (dx + 0.5), -10 + dy, -9, c);
             }
+          }
         }
+      }
 
-        // ปมโบว์
-        for (int x = -1; x <= 1; x++) {
-            for (int y = -11; y <= -9; y++) {
-                add(x, y, -9, ribbonDark);
-            }
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -11; y <= -9; y++) {
+          add(x, y, -9, ribbonDark);
         }
+      }
 
-        // หางโบว์ (สลับฟ้าอ่อนกับชมพูพาสเทล)
-        for (int side = -1; side <= 1; side += 2) {
-            for (int y = -12; y >= -17; y--) {
-                double zz = -(2 + (y + 18) * 0.5) - 2;
-                Color tailCol = (side < 0) ? ribbon : lightPink;
-                add(side * (1 + (-11 - y) * 0.4), y, zz, tailCol);
-                add(side * (1 + (-11 - y) * 0.4) + side, y, zz, (side < 0) ? ribbonDark : pink);
-            }
+      for (let side = -1; side <= 1; side += 2) {
+        for (let y = -12; y >= -17; y--) {
+          const zz = -(2 + (y + 18) * 0.5) - 2;
+          const tailCol = (side < 0) ? ribbon : lightPink;
+          add(side * (1 + (-11 - y) * 0.4), y, zz, tailCol);
+          add(side * (1 + (-11 - y) * 0.4) + side, y, zz, (side < 0) ? ribbonDark : pink);
         }
+      }
     }
 
-    // ---------- เส้นก้านจากดอกไม้ลงไปที่ก้านรวม ----------
-    void makeThinStem(double x, double y, double z) {
-        for (int i = 0; i <= 50; i++) {
-            double t = i / 50.0;
-            add(x * t, -18 + (y + 18) * t, z * t, stemGreen);
-        }
+    function makeThinStem(x, y, z) {
+      for (let i = 0; i <= 50; i++) {
+        const t = i / 50.0;
+        add(x * t, -18 + (y + 18) * t, z * t, stemGreen);
+      }
     }
 
     // ---------- กุหลาบ 1 ดอก ----------
-    // type 0 = ชมพูผสมขาวครีม
-    // type 1 = ครีมเหลืองผสมขาว
-    // type 2 = ฟ้าพาสเทลผสมขาว
-    // type 3 = พีชส้มอ่อนผสมครีม
-    // type 4 = เหลืองสดผสมม่วงอ่อน/ชมพู
-    void makeRose(double rx, double ry, double rz, int type) {
-        makeThinStem(rx, ry, rz);
+    function makeRose(rx, ry, rz, type) {
+      makeThinStem(rx, ry, rz);
+      const radius = [1.2, 2.3, 3.0, 3.3, 2.9, 1.9];
 
-        // รัศมีของแต่ละชั้น จากล่างขึ้นบน (ทรงถ้วยกลม ๆ)
-        double[] radius = {1.2, 2.3, 3.0, 3.3, 2.9, 1.9};
+      for (let dy = 0; dy < radius.length; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          for (let dz = -4; dz <= 4; dz++) {
+            const d = Math.sqrt(dx * dx + dz * dz);
+            if (d > radius[dy]) continue;
 
-        for (int dy = 0; dy < radius.length; dy++) {
-            for (int dx = -4; dx <= 4; dx++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz);
-                    if (d > radius[dy]) continue;
+            const theta = Math.atan2(dz, dx);
+            const spiral = d * 1.1 + theta / (2 * Math.PI) * 3;
+            const layer = Math.floor(spiral);
+            const edge = spiral - layer;
 
-                    // กลีบเรียงเป็นเกลียว
-                    double theta = Math.atan2(dz, dx);
-                    double spiral = d * 1.1 + theta / (2 * Math.PI) * 3;
-                    int layer = (int) Math.floor(spiral);
-                    double edge = spiral - layer; // ใกล้ 1 = ขอบกลีบ
-
-                    // เลือกสีตามชนิดดอก
-                    double t = d / 3.3;
-                    Color c;
-                    if (type == 0) {
-                        c = mix(pink, white, t);
-                    } else if (type == 1) {
-                        c = mix(cream, yellow, t * 0.75);
-                    } else if (type == 2) {
-                        c = mix(skyBlue, white, t * 0.8);
-                    } else if (type == 3) {
-                        c = mix(peach, cream, t);
-                    } else {
-                        c = (layer % 2 == 0) ? mix(yellow, peach, t) : mix(lavender, lightPink, t * 0.7);
-                    }
-
-                    // ขอบกลีบสว่าง รอยพับเข้ม
-                    if (edge > 0.7) c = mix(c, white, 0.45);
-                    if (edge < 0.2) c = mix(c, darkPink, 0.22);
-
-                    // โคนดอกเป็นสีเขียว
-                    if (dy == 0) c = leafGreen;
-
-                    add(rx + dx, ry + dy, rz + dz, c);
-                }
+            const t = d / 3.3;
+            let c;
+            if (type === 0) {
+              c = mix(pink, white, t);
+            } else if (type === 1) {
+              c = mix(cream, yellow, t * 0.75);
+            } else if (type === 2) {
+              c = mix(skyBlue, white, t * 0.8);
+            } else if (type === 3) {
+              c = mix(peach, cream, t);
+            } else {
+              c = (layer % 2 === 0) ? mix(yellow, peach, t) : mix(lavender, lightPink, t * 0.7);
             }
+
+            if (edge > 0.7) c = mix(c, white, 0.45);
+            if (edge < 0.2) c = mix(c, darkPink, 0.22);
+            if (dy === 0) c = leafGreen;
+
+            add(rx + dx, ry + dy, rz + dz, c);
+          }
         }
+      }
     }
 
     // ---------- ทิวลิป 1 ดอก ----------
-    void makeTulip(double tx, double ty, double tz, int type) {
-        makeThinStem(tx, ty, tz);
+    function makeTulip(tx, ty, tz, type) {
+      makeThinStem(tx, ty, tz);
+      const radius = [1.0, 1.9, 2.2, 2.0, 1.6];
 
-        double[] radius = {1.0, 1.9, 2.2, 2.0, 1.6};
+      for (let dy = 0; dy < radius.length; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          for (let dz = -3; dz <= 3; dz++) {
+            const d = Math.sqrt(dx * dx + dz * dz);
+            if (d > radius[dy]) continue;
+            if (dy >= 3 && d < 1.0) continue;
+            if (dy === 4 && (dx === 0 || dz === 0)) continue;
 
-        for (int dy = 0; dy < radius.length; dy++) {
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz);
-                    if (d > radius[dy]) continue;
-                    if (dy >= 3 && d < 1.0) continue;                  // ตรงกลางกลวง
-                    if (dy == 4 && (dx == 0 || dz == 0)) continue;     // ปลายกลีบแยกเป็นแฉก
-
-                    Color c;
-                    if (type == 0) {
-                        c = mix(pink, lightPink, dy / 4.0);
-                    } else if (type == 1) {
-                        c = mix(peach, cream, dy / 4.0);
-                    } else {
-                        c = mix(yellow, skyBlue, (dy / 4.0) * 0.5);
-                    }
-                    if (dy == 0) c = leafGreen;
-                    add(tx + dx, ty + dy, tz + dz, c);
-                }
+            let c;
+            if (type === 0) {
+              c = mix(pink, lightPink, dy / 4.0);
+            } else if (type === 1) {
+              c = mix(peach, cream, dy / 4.0);
+            } else {
+              c = mix(yellow, skyBlue, (dy / 4.0) * 0.5);
             }
+            if (dy === 0) c = leafGreen;
+            add(tx + dx, ty + dy, tz + dz, c);
+          }
         }
+      }
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g;
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    // สร้างช่อดอกไม้ทั้งหมด
+    makeStem();
+    makeWrap();
+    makeRibbon();
 
-        int cx = getWidth() / 2;
-        int cy = getHeight() / 2 - 35;
-        double cosA = Math.cos(angle);
-        double sinA = Math.sin(angle);
-        double tilt = 0.55; // มองจากด้านบนเล็กน้อย จะได้เห็นหน้าดอกไม้
-        double cosT = Math.cos(tilt);
-        double sinT = Math.sin(tilt);
-        double scale = 12.5;
+    makeRose(0, 13, 0, 0);
 
-        class Projected {
-            int sx, sy, size;
-            double depth;
-            Color color;
-
-            Projected(int sx, int sy, int size, double depth, Color color) {
-                this.sx = sx;
-                this.sy = sy;
-                this.size = size;
-                this.depth = depth;
-                this.color = color;
-            }
-        }
-
-        ArrayList<Projected> projectedList = new ArrayList<>(blocks.size());
-        for (Voxel v : blocks) {
-            // หมุนรอบแกนตั้ง
-            double rx = v.x * cosA - v.z * sinA;
-            double rz = v.x * sinA + v.z * cosA;
-
-            // เอียงกล้อง
-            double ry = v.y * cosT + rz * sinT;
-            double depth = -v.y * sinT + rz * cosT;
-
-            double perspective = 160.0 / (160.0 + depth);
-            int sx = (int) (cx + rx * scale * perspective);
-            int sy = (int) (cy - ry * scale * perspective);
-            int blockSize = Math.max(4, (int) Math.round(scale * perspective * 0.95));
-
-            projectedList.add(new Projected(sx, sy, blockSize, depth, v.color));
-        }
-
-        // วาดอันที่ไกลก่อน อันที่ใกล้ทีหลัง
-        projectedList.sort(Comparator.comparingDouble((Projected p) -> p.depth).reversed());
-
-        for (Projected p : projectedList) {
-            g2.setColor(p.color);
-            g2.fillRect(p.sx - p.size / 2, p.sy - p.size / 2, p.size, p.size);
-
-            g2.setColor(p.color.darker());
-            g2.drawRect(p.sx - p.size / 2, p.sy - p.size / 2, p.size, p.size);
-        }
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI * 2 / 6;
+      makeRose(Math.cos(a) * 5.5, 10.5, Math.sin(a) * 5.5, i % 5);
     }
 
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            JFrame frame = new JFrame("Flowers For You");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(700, 750);
-            frame.setLocationRelativeTo(null);
-            frame.add(new flowers());
-            frame.setVisible(true);
-        });
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9 + 0.3;
+      makeRose(Math.cos(a) * 10, 8, Math.sin(a) * 10, (i + 2) % 5);
     }
-}
+
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI * 2 / 6 + 0.8;
+      makeTulip(Math.cos(a) * 13, 5, Math.sin(a) * 13, i % 3);
+    }
+
+    // แปลงสีล่วงหน้าเพื่อความลื่น
+    for (const b of blocks) {
+      b.fill = rgb(b.c);
+      b.stroke = rgb(darker(b.c, 0.7));
+    }
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2 - Math.min(w, h) * 0.04;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const tilt = 0.55;
+      const cosT = Math.cos(tilt);
+      const sinT = Math.sin(tilt);
+      const scale = Math.min(w, h) / 60;
+
+      const projected = new Array(blocks.length);
+      for (let i = 0; i < blocks.length; i++) {
+        const v = blocks[i];
+        const rx = v.x * cosA - v.z * sinA;
+        const rz = v.x * sinA + v.z * cosA;
+        const ry = v.y * cosT + rz * sinT;
+        const depth = -v.y * sinT + rz * cosT;
+
+        const perspective = 160.0 / (160.0 + depth);
+        const sx = cx + rx * scale * perspective;
+        const sy = cy - ry * scale * perspective;
+        const size = Math.max(3, Math.round(scale * perspective * 0.95));
+
+        projected[i] = { sx, sy, size, depth, fill: v.fill, stroke: v.stroke };
+      }
+
+      projected.sort((a, b) => b.depth - a.depth);
+
+      ctx.lineWidth = 1;
+      for (let i = 0; i < projected.length; i++) {
+        const p = projected[i];
+        const x = Math.round(p.sx - p.size / 2);
+        const y = Math.round(p.sy - p.size / 2);
+        ctx.fillStyle = p.fill;
+        ctx.fillRect(x, y, p.size, p.size);
+        ctx.strokeStyle = p.stroke;
+        ctx.strokeRect(x, y, p.size, p.size);
+      }
+
+      angle += 0.007;
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
